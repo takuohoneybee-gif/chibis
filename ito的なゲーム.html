@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ものさしトーク オンライン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 女子会のおしゃべりみたいに明るく、操作はシンプル
+   IDEA: ピンクのメジャー。みんなが出したカードが目盛りの上に並ぶ
+   PICTURE: 1〜100のテープと番号タグ、自分の手札は大きなレモン色カード
+   COLOUR/TYPE: キャンディピンク＋ベリー＋レモン / M PLUS Rounded 1c
+   LAYOUT: 1カラム、スマホ基準。上にテープ、下に自分の操作 */
+:root{color-scheme:light dark;--bg:light-dark(#fff3f6,#1c0e17);--field:light-dark(#ff8fb1,#6e2443);--ink:light-dark(#2a1020,#ffe9f1);--card:light-dark(#fff,#2b1824);--mut:light-dark(#8a5470,#d2a7bb);--line:light-dark(#f3c6d6,#4a2a3b);--acc:#ffd23f;--bad:#e8344e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+.btn{min-height:48px;padding:10px 18px;border-radius:999px;border:2px solid var(--ink);background:var(--card);font-weight:800;cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg);width:100%}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.btn:disabled{opacity:.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--field);padding:18px max(5vw,16px) 6px}
+header h1{margin:0;font-size:clamp(26px,7vw,40px);line-height:1.05;font-weight:800;color:#2a1020}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header h1{color:#ffe9f1}}:root[data-theme=dark] header h1{color:#ffe9f1}
+.hud{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-weight:800;font-size:14px}
+.hud span{background:rgba(255,255,255,.6);padding:2px 10px;border-radius:999px;color:#2a1020}
+.tapewrap{background:var(--field);padding:8px max(5vw,16px) 22px}
+.tape{position:relative;height:118px;max-width:900px;margin:0 auto}
+.strip{position:absolute;left:0;right:0;bottom:0;height:40px;border-radius:8px;background:var(--acc);box-shadow:0 6px 0 rgba(0,0,0,.15);background-image:repeating-linear-gradient(90deg,#2a1020 0 2px,transparent 2px 10%),repeating-linear-gradient(90deg,#2a1020 0 1px,transparent 1px 2%);background-size:100% 18px,100% 9px;background-repeat:no-repeat}
+.ends{position:absolute;bottom:4px;left:8px;right:8px;display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:#2a1020}
+.tag{position:absolute;transform:translateX(-50%);padding:2px 7px;border-radius:8px;background:var(--card);color:var(--ink);font-weight:800;font-size:15px;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.18);animation:pop .35s}
+.tag small{display:block;font-size:10px;line-height:1.1;color:var(--mut);max-width:5em;overflow:hidden;text-overflow:ellipsis}
+.tag.miss{background:var(--bad);color:#fff}.tag.miss small{color:#ffe}
+@keyframes pop{from{transform:translate(-50%,-14px);opacity:0}}
+.empty{position:absolute;inset:0 0 46px;display:grid;place-items:center;color:#2a1020;font-weight:800;opacity:.6;font-size:14px;text-align:center}
+</style>
+<header><h1>ものさしトーク オンライン</h1><div class="hud" id="hud"><span>各自のスマホで遊ぶ協力ゲーム</span></div></header>
+<div class="tapewrap"><div class="tape" id="tape"><div class="empty">出したカードがここに並ぶよ</div><div class="strip"></div><div class="ends"><span>1</span><span>100</span></div></div></div>
+<style>
+main{max-width:640px;margin:0 auto;padding:22px max(5vw,16px) 48px}
+h2{font-size:24px;line-height:1.2;margin:0 0 10px;text-wrap:balance}
+.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{font-weight:800;font-size:14px;color:var(--mut)}
+input[type=text]{width:100%;min-height:46px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg)}
+.code{font-size:clamp(48px,16vw,80px);font-weight:800;letter-spacing:.12em;text-align:center;line-height:1}
+.theme{background:var(--ink);color:var(--bg);border-radius:22px;padding:18px;text-align:center;margin-bottom:14px}
+.theme p{margin:0;font-size:13px;opacity:.8}.theme h3{margin:4px 0 10px;font-size:clamp(22px,6vw,32px);line-height:1.2;text-wrap:balance}
+.scale{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:800}.scale span{background:rgba(255,210,63,.25);padding:2px 10px;border-radius:999px}
+.nums{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px 0 14px}
+.nums div{background:var(--acc);color:#2a1020;border-radius:18px;padding:12px 18px;font-size:clamp(44px,15vw,68px);font-weight:800;line-height:1;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.nums div.hid{background:var(--line);color:transparent;text-shadow:0 0 0 var(--mut)}
+.plist{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.plist li{border:2px solid var(--line);border-radius:14px;padding:6px 10px;font-weight:800}.plist li small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.plist li.me{border-color:var(--ink)}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0}
+.log{font-size:14px;margin:10px 0 0;padding:0;list-style:none}.log li{padding:4px 0;border-top:1px dashed var(--line)}.log .x{color:var(--bad);font-weight:800}
+.big{font-size:clamp(44px,14vw,80px);font-weight:800;line-height:1.05;text-align:center}
+.err{color:var(--bad);font-weight:800;font-size:14px}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+</style>
+<main id="app"><div class="box"><h2>準備中…</h2><p class="note">サーバーに接続しています。</p></div></main>
+<script type="module">
+/* ===== ここに Firebase の設定を貼り付けてください ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyBUf2Yk6HNFVAFj8nRFBV6zLHR4EgxxzXg",
+  authDomain: "chibis-game.firebaseapp.com",
+  databaseURL: "https://chibis-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "chibis-game",
+  storageBucket: "chibis-game.firebasestorage.app",
+  messagingSenderId: "850691948532",
+  appId: "1:850691948532:web:03e0241ee5e6b0fa7683a1"
+};
+/* ===================================================== */
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,onValue,runTransaction,set,get} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const THEMES=[["女子会で盛り上がる話題","まあまあ","めっちゃ盛り上がる"],["初デートで行きたい場所","微妙","最高"],["言われてうれしい褒め言葉","ふつう","泣くほどうれしい"],["元気が出る食べ物","ちょっと","超元気出る"],["許せない彼氏の行動","全然許せる","絶対ムリ"],["映えるカフェメニュー","地味","超映える"],["推しにしてほしいこと","まあ嬉しい","死んでもいい"],["大人っぽいもの","子どもっぽい","大人っぽい"],["告白されたい場所","ナシ寄り","理想すぎる"],["結婚相手に求める条件","どうでもいい","ゆずれない"],["一人でできるかどうか","絶対ムリ","余裕"],["人気のコンビニ商品","マイナー","大人気"],["怖いもの","平気","無理すぎる"],["恥ずかしい失敗","セーフ","消えたい"],["休日にしたいこと","まあまあ","絶対したい"],["テンションが上がる季節イベント","ふつう","最高"],["かわいい動物","まあまあ","かわいすぎる"],["なつかしいもの","最近","超なつかしい"],["お金をかけたいもの","ケチりたい","いくらでも"],["甘いもの","甘くない","激甘"],["重いと思われそうなLINE","軽い","重すぎる"],["ギャップ萌えする瞬間","ときめかない","ときめく"],["されたいサプライズ","微妙","泣く"],["一生食べ続けられるもの","すぐ飽きる","一生いける"],["モテそうな特技","モテない","超モテる"],["高そうに見える持ち物","安そう","高そう"],["地味にうれしいこと","ちょっと","かなり"],["寝る前についしちゃうこと","たまに","毎日"],["旅行で行きたい場所","行かなくていい","今すぐ行きたい"],["冬にほしいもの","いらない","今ほしい"],["キュンとくる仕草","何も感じない","キュン死"],["ドン引きするデート代の出し方","気にしない","ドン引き"],["ストレス発散になること","ちょっと","スッキリ"],["実家に帰ったらしたいこと","まあ","絶対する"],["彼氏にしたい有名人のタイプ","ナシ","アリ"],["朝ごはんにうれしいもの","ふつう","最高"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const arr=v=>Array.isArray(v)?v:v&&typeof v==="object"?Object.values(v):[];
+
+let uid=ls.get("mso_uid",null);if(!uid){uid="u"+Math.random().toString(36).slice(2,12);ls.set("mso_uid",uid)}
+let db=null,C=null,st=null,myName=ls.get("mso_name",""),err="",hideNums=false,confirmPut=false,unsub=null;
+const isHost=()=>st&&st.host===uid;
+const pname=id=>{const p=st&&st.players.find(p=>p.id===id);return p?p.name:"だれか"};
+const app=()=>$("app");
+const gref=()=>ref(db,"games/"+C);
+
+/* RTDB は空配列を消すので、読み込むたびに形をそろえる */
+function norm(s){
+ s=JSON.parse(JSON.stringify(s||{}));
+ s.players=arr(s.players);s.played=arr(s.played);s.log=arr(s.log);s.theme=arr(s.theme);if(s.theme.length<3)s.theme=THEMES[0];
+ s.hands=s.hands||{};s.orig=s.orig||{};
+ s.players.forEach(p=>{s.hands[p.id]=arr(s.hands[p.id]).map(Number);s.orig[p.id]=arr(s.orig[p.id]).map(Number)});
+ return s;
+}
+function tx(fn){
+ return runTransaction(gref(),cur=>{
+  if(!cur)return cur;
+  const s=norm(cur);if(fn(s)===false)return;s.ts=Date.now();return s;
+ }).catch(e=>{err="通信エラー："+(e&&e.message||e);render()});
+}
+
+function hud(){
+ if(!st||st.phase==="lobby"){$("hud").innerHTML=C?`<span>部屋 ${esc(C)}</span>`:`<span>各自のスマホで遊ぶ協力ゲーム</span>`;return}
+ $("hud").innerHTML=`<span>部屋 ${esc(C)}</span><span>レベル ${st.level}（1人${st.cards}枚）</span><span>ライフ ${"♥".repeat(Math.max(st.lives,0))}${"♡".repeat(Math.max(st.maxLives-st.lives,0))}</span><span>クリア ${st.cleared}</span>`;
+}
+function tape(){
+ const t=$("tape");t.querySelectorAll(".tag,.empty").forEach(e=>e.remove());
+ const pl=(st&&st.played)||[];
+ if(!pl.length){t.insertAdjacentHTML("afterbegin",`<div class="empty">出したカードがここに並ぶよ</div>`);return}
+ let lastX=-99,lift=0;
+ t.insertAdjacentHTML("afterbegin",[...pl].sort((a,b)=>a.n-b.n).map(c=>{const x=2+(c.n-1)/99*96;lift=(x-lastX<9)?(lift+1)%3:0;lastX=x;
+  return `<div class="tag${c.ok?"":" miss"}" style="left:${x}%;bottom:${46+lift*30}px">${Number(c.n)}<small>${esc(pname(c.p))}</small></div>`}).join(""));
+}
+function themeBox(){const t=st.theme;return `<div class="theme"><p>お題</p><h3>${esc(t[0])}</h3><div class="scale"><span>1＝${esc(t[1])}</span><span>100＝${esc(t[2])}</span></div></div>`}
+
+function render(){
+ hud();tape();
+ if(!db){app().innerHTML=`<div class="box"><h2>設定が必要です</h2><p class="note">${esc(err||"index.html の firebaseConfig に、Firebase の設定を貼り付けてください。")}</p></div>`;return}
+ if(!C||!st){app().innerHTML=`<div class="box"><h2>はじめる</h2><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="10" value="${esc(myName)}" placeholder="例：さき">
+ <button class="btn main" id="mk" style="margin-top:14px">部屋を作る（ホスト）</button></div>
+ <div class="box"><h2>部屋に入る</h2><label for="cd">ホストに教えてもらった4ケタの番号</label><input type="text" id="cd" inputmode="numeric" maxlength="4" placeholder="1234" value="${esc(C||"")}">
+ <button class="btn main" id="jn" style="margin-top:14px">入る</button>${err?`<p class="err">${esc(err)}</p>`:""}</div>
+ <div class="box"><details><summary>あそび方</summary><ol><li>1人が部屋を作って、番号をみんなに伝える。</li><li>全員が自分の数字（1〜100）を自分のスマホで見る。</li><li>お題に合わせて数字の大きさをたとえで言う。数字そのものは言っちゃダメ。</li><li>自分が一番小さいと思ったら「出す」。まだ出ていない人にもっと小さい数字があったらライフ−1。全員出し切ればクリア。</li></ol></details></div>`;
+  $("mk").onclick=create;$("jn").onclick=join;return}
+ const me=st.players.find(p=>p.id===uid);
+ if(st.phase==="lobby"){
+  app().innerHTML=`<div class="box" style="text-align:center"><p class="note" style="margin:0">部屋番号</p><div class="code">${esc(C)}</div><p class="note">この番号か、このページのURLをみんなに送ってね</p><button class="btn" id="cp" style="margin-top:8px">招待URLをコピー</button></div>
+  <div class="box"><h2>参加者 ${st.players.length}人</h2><ul class="plist">${st.players.map(p=>`<li class="${p.id===uid?"me":""}">${esc(p.name)}${p.id===st.host?"<small>ホスト</small>":""}</li>`).join("")}</ul>
+  ${me?"":`<p class="note">参加しています…</p>`}</div>
+  ${isHost()?`<div class="box"><div class="row" style="justify-content:space-between"><label>ライフ</label><div class="row"><button class="btn" id="lm" style="width:48px;padding:0" aria-label="減らす">−</button><b>${st.maxLives}</b><button class="btn" id="lp" style="width:48px;padding:0" aria-label="増やす">＋</button></div></div></div>
+  <button class="btn main" id="go" ${st.players.length<2?"disabled":""}>${st.players.length<2?"2人以上で始められます":"ゲームスタート"}</button>`:`<p class="note" style="text-align:center">ホストが始めるのを待っています</p>`}`;
+  $("cp").onclick=async e=>{try{await navigator.clipboard.writeText(location.href);e.target.textContent="コピーしました"}catch(x){e.target.textContent=location.href}};
+  if(isHost()){$("lm").onclick=()=>tx(s=>{s.maxLives=Math.max(1,s.maxLives-1)});$("lp").onclick=()=>tx(s=>{s.maxLives=Math.min(5,s.maxLives+1)});$("go").onclick=()=>tx(s=>{if(s.phase!=="lobby"&&s.phase!=="end")return false;start(s)})}
+  return}
+ if(!me){app().innerHTML=`<div class="box"><h2>ゲーム中です</h2><p class="note">ホストが待合室にもどしたら参加できます。</p></div>`;return}
+ const hand=st.hands[uid]||[];
+ if(st.phase==="play"){
+  const rest=Object.values(st.hands).reduce((s,h)=>s+h.length,0);
+  app().innerHTML=`${themeBox()}
+  <div class="box" style="text-align:center"><h2 style="margin:0">${esc(me.name)}さんの数字</h2>
+  ${hand.length?`<div class="nums">${hand.map(n=>`<div class="${hideNums?"hid":""}">${hideNums?"??":n}</div>`).join("")}</div>`:`<p class="note">全部出したよ。みんなを見守ろう</p>`}
+  <button class="btn" id="hd">${hideNums?"数字を表示":"数字をかくす"}</button>
+  ${hand.length?`<button class="btn main" id="put" style="margin-top:12px">${confirmPut?`本当に${hideNums?"":" "+hand[0]+" を"}出す？（もう一度タップ）`:"一番小さいカードを出す"}</button>`:""}</div>
+  <div class="box"><h2>みんなの残り（${rest}枚）</h2><ul class="plist">${st.players.map(p=>`<li class="${p.id===uid?"me":""}">${esc(p.name)}<small>残り${(st.hands[p.id]||[]).length}枚</small></li>`).join("")}</ul>
+  ${isHost()&&!st.played.length?`<button class="btn" id="chg" style="margin-top:12px">お題チェンジ</button>`:""}
+  ${st.log.length?`<ul class="log">${st.log.slice().reverse().map(l=>`<li${l.x?' class="x"':""}>${esc(l.t)}</li>`).join("")}</ul>`:""}</div>`;
+  $("hd").onclick=()=>{hideNums=!hideNums;confirmPut=false;render()};
+  const pb=$("put");if(pb)pb.onclick=()=>{if(!confirmPut){confirmPut=true;render();setTimeout(()=>{if(confirmPut){confirmPut=false;render()}},4000);return}confirmPut=false;tx(s=>playCard(s,uid))};
+  const cb=$("chg");if(cb)cb.onclick=()=>tx(s=>{if(s.played.length)return false;s.theme=pickTheme(s.theme)});
+  return}
+ if(st.phase==="end"){
+  const win=st.lives>0;
+  app().innerHTML=`<div class="box" style="text-align:center"><div class="big">${win?"クリア！":"ゲームオーバー"}</div>
+  <p>${win?`ライフ残り${st.lives}。次はレベル${st.level+1}だよ。`:`クリアしたラウンドは${st.cleared}回でした。`}</p>
+  <p class="note">お題「${esc(st.theme[0])}」の答え合わせ</p>
+  <ul class="plist" style="text-align:left">${st.players.map(p=>`<li class="${p.id===uid?"me":""}">${esc(p.name)}<small>${(st.orig[p.id]||[]).join("・")}</small></li>`).join("")}</ul>
+  ${isHost()?`<button class="btn main" id="nx" style="margin-top:14px">${win?"次のレベルへ":"もう一度あそぶ"}</button><button class="btn" id="lb" style="width:100%;margin-top:10px">待合室にもどる（メンバー追加）</button>`:`<p class="note">ホストが次へ進めるのを待っています</p>`}</div>`;
+  if(isHost()){
+   $("nx").onclick=()=>tx(s=>{if(s.phase!=="end")return false;if(s.lives>0){s.level++;deal(s)}else start(s)});
+   $("lb").onclick=()=>tx(s=>{s.phase="lobby";s.played=[];s.log=[]});
+  }
+ }
+}
+
+/* ---- ゲームのルール ---- */
+function pickTheme(cur){let t;do{t=THEMES[Math.random()*THEMES.length|0]}while(cur&&t[0]===cur[0]);return t}
+function start(s){s.lives=s.maxLives;s.level=1;s.cleared=0;deal(s)}
+function deal(s){
+ s.cards=Math.min(s.level,3);const pool=shuffle(Array.from({length:100},(_,i)=>i+1));s.hands={};s.orig={};
+ s.players.forEach((p,i)=>{s.hands[p.id]=pool.slice(i*s.cards,(i+1)*s.cards).sort((a,b)=>a-b);s.orig[p.id]=[...s.hands[p.id]]});
+ s.played=[];s.log=[];s.theme=pickTheme(s.theme);s.phase="play";
+}
+function playCard(s,id){
+ if(s.phase!=="play")return false;const h=s.hands[id];if(!h||!h.length)return false;
+ const nm=i=>{const p=s.players.find(p=>p.id===i);return p?p.name:"だれか"};
+ const n=h.shift();const smaller=[];
+ Object.keys(s.hands).forEach(k=>{const hh=s.hands[k];while(hh.length&&hh[0]<n)smaller.push({p:k,n:hh.shift()})});
+ if(smaller.length){s.lives--;s.played.push({p:id,n,ok:false});smaller.forEach(c=>s.played.push({p:c.p,n:c.n,ok:false}));
+  s.log.push({t:`✕ ${nm(id)}：${n}　でも${smaller.map(c=>`${nm(c.p)}の${c.n}`).join("、")}の方が小さかった！ ライフ−1`,x:1})}
+ else{s.played.push({p:id,n,ok:true});s.log.push({t:`○ ${nm(id)}：${n}`})}
+ const rest=Object.values(s.hands).reduce((a,x)=>a+x.length,0);
+ if(s.lives<=0||!rest){if(s.lives>0)s.cleared++;s.phase="end"}
+}
+
+/* ---- 部屋 ---- */
+function watch(){
+ if(unsub)unsub();
+ unsub=onValue(gref(),snap=>{
+  const v=snap.val();
+  if(!v){err="部屋がなくなりました";st=null;C=null;history.replaceState(null,"",location.pathname);render();return}
+  st=norm(v);
+  if(!st.players.find(p=>p.id===uid)&&st.phase==="lobby"&&myName&&!watch.joining){watch.joining=true;tx(s=>{if(s.phase!=="lobby"||s.players.length>=8||s.players.find(p=>p.id===uid))return false;s.players.push({id:uid,name:myName})}).finally(()=>{watch.joining=false})}
+  render();
+ },e=>{err="読み込めませんでした："+(e&&e.message||e);render()});
+}
+function readName(){const v=($("nm")?.value||"").trim();if(!v){err="名前を入れてね";render();return null}myName=v.slice(0,10);ls.set("mso_name",myName);return myName}
+async function create(){
+ if(!readName())return;err="";
+ let code;for(let i=0;i<10;i++){code=String(1000+Math.random()*9000|0);const s=await get(ref(db,"games/"+code)).catch(()=>null);if(s&&!s.exists())break}
+ C=code;
+ const init={host:uid,phase:"lobby",players:[{id:uid,name:myName}],maxLives:3,lives:3,level:1,cards:1,cleared:0,theme:THEMES[0],ts:Date.now()};
+ try{await set(gref(),init)}catch(e){err="部屋を作れませんでした："+(e&&e.message||e);C=null;render();return}
+ history.replaceState(null,"","#"+C);watch();
+}
+async function join(){
+ const code=($("cd")?.value||"").trim();if(!readName())return;
+ if(!/^\d{4}$/.test(code)){err="4ケタの番号を入れてね";render();return}
+ enter(code);
+}
+async function enter(code){
+ err="";app().innerHTML=`<div class="box"><h2>入室中…</h2></div>`;
+ try{const s=await get(ref(db,"games/"+code));if(!s.exists()){err="その番号の部屋が見つかりません";render();return}}
+ catch(e){err="つながりませんでした："+(e&&e.message||e);render();return}
+ C=code;history.replaceState(null,"","#"+C);watch();
+}
+
+if(firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("ここ")){
+ try{db=getDatabase(initializeApp(firebaseConfig))}catch(e){err="Firebaseの設定が読み込めません："+(e&&e.message||e)}
+}
+render();
+const m=location.hash.match(/^#(\d{4})$/);
+if(db&&m){if(myName)enter(m[1]);else{C=null;render();const cd=$("cd");if(cd)cd.value=m[1]}}
+</script>
+</body>
+</html>
